@@ -16,7 +16,7 @@ from scipy.signal import resample_poly
 DATA_FOLDER = r"D:\2_CSV_Data_Files"  # folder with the dataset csv files (sub folders are searched)
 HEALTHY_SECONDS = 40                           # how long each healthy file plays
 FAULT_SECONDS = 20                             # how long each fault file plays
-AUDIO_GAIN = 0.3                               # how loud the sound is sent (raise or lower to taste)
+AUDIO_GAIN = 3                               # how loud the sound is sent (raise or lower to taste)
 
 SHAKE_RATE = 100        # shake values per second sent to Unity
 AUDIO_RATE = 16000      # sound samples per second sent to Unity
