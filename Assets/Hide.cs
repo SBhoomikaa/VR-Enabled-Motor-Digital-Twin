@@ -530,7 +530,7 @@ public class FaultVisualizer : MonoBehaviour
 
         var e = Event.current;
 
-        bool overUI = buttonRect.Contains(e.mousePosition)
+        bool overUI = MotorInspector.IsOver(e.mousePosition) || buttonRect.Contains(e.mousePosition)
                    || (menuOpen && menuRect.Contains(e.mousePosition));
 
         if (e.type == EventType.MouseDown && e.button == 0)
