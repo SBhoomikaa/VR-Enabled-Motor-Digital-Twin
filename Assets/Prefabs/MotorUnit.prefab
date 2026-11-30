@@ -5160,6 +5160,78 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &2542319191926339124
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2034142335637161808}
+  - component: {fileID: 2925159748757839546}
+  m_Layer: 0
+  m_Name: FactoryEnv
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2034142335637161808
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2542319191926339124}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7717029192229884609}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2925159748757839546
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2542319191926339124}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 09c9e81ceac471a48be1fa9a293d0070, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FactoryEnvironment
+  motor: {fileID: 7494552205332322285}
+  skybox: {fileID: 2100000, guid: c9ba267e90ad6f44ab27930d463c5720, type: 2}
+  floorGap: 0.15
+  motorYaw: 0
+  topPipeEnd: {fileID: 6462072586214683625}
+  inletPipeEnd: {fileID: 8840813746428942087}
+  motorTerminal: {fileID: 8459752347505738740}
+  topPipeRadius: 0.14
+  inletPipeRadius: 0.12
+  sideWallOnRight: 1
+  wallHeight: 14
+  sideGap: 2.5
+  farGap: 2.5
+  backGap: 4
+  frontGap: 3
+  blockSize: 0.8
+  frontWall: 1
+  doorWidth: 2.5
+  doorHeight: 4
+  hideFrontWhenSelected: 0
+  doorOpen: 0
+  skipWallMinX: 0
+  skipWallMaxX: 0
+  doorSeconds: 0.6
+  wallPipes: 1
+  controlBox: 1
+  floorStripes: 1
+  stripeMargin: 1.2
 --- !u!1 &2544759416386590080
 GameObject:
   m_ObjectHideFlags: 0
@@ -5282,6 +5354,7 @@ Transform:
   m_Children:
   - {fileID: 7494552205332322285}
   - {fileID: 4649246817977060958}
+  - {fileID: 2034142335637161808}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &7637769583816760797
