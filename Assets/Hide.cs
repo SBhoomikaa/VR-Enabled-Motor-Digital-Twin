@@ -156,9 +156,11 @@ public class FaultVisualizer : MonoBehaviour
         }
     }
 
+    MotorState state;   // this motor's own state
     string WantedCode()
     {
-        var state = MotorState.Instance;
+        //var state = MotorState.Instance;
+        if (state == null) state = MotorUnit.StateFor(this);
 
         if (!useDropdown && state != null && state.HasFault)
             return state.fault;

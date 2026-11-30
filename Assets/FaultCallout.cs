@@ -486,7 +486,8 @@ public class FaultCallout : MonoBehaviour
         // "Model confidence: 92%", or nothing when the fault did not come from the model
     string ConfidenceLine()
     {
-        var s = MotorState.Instance;
+        //var s = MotorState.Instance;
+        var s = MotorUnit.StateFor(fv);
         if (s == null || fv.useDropdown || !s.ModelActive) return "";
         return "Model confidence: " + Mathf.RoundToInt(s.confidence * 100f) + "%";
     }

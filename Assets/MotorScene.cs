@@ -137,7 +137,8 @@ public class MotorScene : MonoBehaviour
     void OnGUI()
     {
         if (!showReadout) return;
-        var state = MotorState.Instance;
+        //var state = MotorState.Instance;
+        var state = motor != null ? MotorUnit.StateFor(motor) : MotorState.Instance;
         if (state == null) return;
 
         if (labelStyle == null)
