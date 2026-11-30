@@ -31,6 +31,12 @@ public class CorridorBuilder : MonoBehaviour
     public readonly List<MotorUnit> Units = new List<MotorUnit>();
     public float Spacing { get; private set; }    // distance between neighbouring rooms
     public int StopCount { get; private set; }    // number of door pairs along the corridor
+    public float FloorY { get; private set; }     // floor height, in this object's space
+
+    // For unit number i in Units (0-based): how far along the corridor, and which side.
+    // Side 0 is the +Z side of the corridor, side 1 the -Z side.
+    public int SlotOf(int i) => bothSides ? i / 2 : i;
+    public int SideOf(int i) => bothSides ? i % 2 : 0;
 
     void Awake()
     {
@@ -62,10 +68,11 @@ public class CorridorBuilder : MonoBehaviour
                 roomCenterX = (env.RoomMinX + env.RoomMaxX) * 0.5f;
                 frontOuterZ = env.RoomFrontZ - t;                    // outside face of the front wall
                 floorY = env.RoomFloorY;
+                FloorY = floorY;
             }
 
-            int side = bothSides ? i % 2 : 0;    // 0: the +Z side of the corridor, 1: the -Z side
-            int slot = bothSides ? i / 2 : i;    // how far along the corridor
+            int side = SideOf(i);    // 0: the +Z side of the corridor, 1: the -Z side
+            int slot = SlotOf(i);    // how far along the corridor
             float roomX = slot * Spacing;        // where this room's middle goes along the corridor
 
             if (side == 0)

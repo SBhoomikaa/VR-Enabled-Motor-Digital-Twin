@@ -531,7 +531,7 @@ public class FaultVisualizer : MonoBehaviour
         var e = Event.current;
 
         bool overUI = MotorInspector.IsOver(e.mousePosition) || buttonRect.Contains(e.mousePosition)
-                   || (menuOpen && menuRect.Contains(e.mousePosition));
+                   || (menuOpen && menuRect.Contains(e.mousePosition)) || PlantViewer.IsOverUI(e.mousePosition);
 
         if (e.type == EventType.MouseDown && e.button == 0)
         {
@@ -722,6 +722,9 @@ public class FaultVisualizer : MonoBehaviour
             // Skip parts that are already hidden (by default or by user).
             // Their colliders stay active, so we look past them.
             if (!r || !r.enabled)
+                continue;
+
+            if (System.Array.IndexOf(all, r) < 0)
                 continue;
 
             // Optional: fault parts cannot be hidden.

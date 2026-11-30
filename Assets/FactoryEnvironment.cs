@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UI;
 
 // Plant-room around ONE motor + pump assembly, built at runtime. Each motor unit has its own.
 // Put this on an empty child of MotorUnit (Transform reset to 0), so it is part of the prefab.
@@ -50,6 +51,9 @@ public class FactoryEnvironment : MonoBehaviour
 
     public const float WallThickness = 0.2f;
     public float doorSeconds = 0.6f;
+    [Tooltip("A thin dark line on the corridor side between neighbouring rooms")]
+    public bool separatorLines = true;
+    public float separatorWidth = 0.12f;
 
     [Header("Details")]
     public bool wallPipes = true;
@@ -70,6 +74,7 @@ public class FactoryEnvironment : MonoBehaviour
     static readonly Color ScreenDark  = new Color(0.08f, 0.12f, 0.18f);
     static readonly Color ConduitGrey = new Color(0.55f, 0.57f, 0.60f);
     static readonly Color DoorSteel   = new Color(0.30f, 0.36f, 0.42f);
+    static readonly Color SeparatorColor = new Color(0.06f, 0.06f, 0.07f);
 
     // every position below is in this object's own space (the unit's space)
     float xMin, xMax, zBack, zFront, groundY, sign, centerX;
@@ -159,6 +164,8 @@ public class FactoryEnvironment : MonoBehaviour
             if (frontGroup.activeSelf != show) frontGroup.SetActive(show);
         }
 
+        UpdateNumberPanel();
+
         if (door != null)
         {
             float step = doorSeconds > 0.001f ? Time.deltaTime / doorSeconds : 1f;
@@ -229,6 +236,20 @@ public class FactoryEnvironment : MonoBehaviour
             BlockWall("WallFrontTop", new Vector3(dx, groundY + dh + aboveH * 0.5f, z),
                       new Vector3(dw, aboveH, t), dw, fg);
 
+        // a thin dark line on the corridor side where this room meets the next one.
+        // Only drawn at the side walls this room builds itself, so a shared wall gets exactly one line.
+        if (separatorLines)
+        {
+            float sw = Mathf.Min(separatorWidth, t);
+            float sz = z - t * 0.5f - 0.006f;   // just in front of the wall's corridor face
+            if (!skipWallMinX)
+                Make(PrimitiveType.Cube, "SeparatorL", new Vector3(xMin - t * 0.5f, groundY + wallHeight * 0.5f, sz),
+                     new Vector3(sw, wallHeight, 0.01f), SeparatorColor, 0f, 0.2f, fg);
+            if (!skipWallMaxX)
+                Make(PrimitiveType.Cube, "SeparatorR", new Vector3(xMax + t * 0.5f, groundY + wallHeight * 0.5f, sz),
+                     new Vector3(sw, wallHeight, 0.01f), SeparatorColor, 0f, 0.2f, fg);
+        }
+
         // dark frame round the doorway
         float f = 0.08f;
         Make(PrimitiveType.Cube, "DoorFrameL", new Vector3(d0 - f * 0.5f, groundY + dh * 0.5f, z - t * 0.5f - 0.01f),
@@ -238,22 +259,135 @@ public class FactoryEnvironment : MonoBehaviour
         Make(PrimitiveType.Cube, "DoorFrameTop", new Vector3(dx, groundY + dh + f * 0.5f, z - t * 0.5f - 0.01f),
              new Vector3(dw + 2f * f, f, 0.04f), Baseboard, 0.3f, 0.4f, fg);
 
-        // the door: a steel panel just outside the wall that slides sideways over the wall to open
+        // the door: a steel panel just outside the wall that slides sideways over the wall to open.
+        // "Door" is an empty that moves; the slab and the number panel hang from it.
         float doorZ = z - t * 0.5f - 0.07f;
-        var d = Make(PrimitiveType.Cube, "Door", new Vector3(dx, groundY + dh * 0.5f, doorZ),
-                     new Vector3(dw, dh, 0.06f), DoorSteel, 0.4f, 0.45f, fg);
-        door = d.transform;
+        var doorRoot = new GameObject("Door");
+        doorRoot.transform.SetParent(fg, false);
+        doorRoot.transform.localPosition = new Vector3(dx, groundY + dh * 0.5f, doorZ);
+        door = doorRoot.transform;
         doorClosed = door.localPosition;
         float slide = (dx + dw <= right) ? dw : -dw;   // slide towards the side with more wall
         doorOpenPos = doorClosed + new Vector3(slide, 0f, 0f);
 
+        var slab = Make(PrimitiveType.Cube, "DoorSlab", Vector3.zero, new Vector3(dw, dh, 0.06f),
+                        DoorSteel, 0.4f, 0.45f, door);
+        slab.AddComponent<BoxCollider>();              // so a click on the door can be detected
+
         // handle and a yellow warning band, so it reads as a door
-        var handle = Make(PrimitiveType.Cube, "DoorHandle", Vector3.zero, Vector3.one, BracketDark, 0.6f, 0.5f, door);
+        var handle = Make(PrimitiveType.Cube, "DoorHandle", Vector3.zero, Vector3.one, BracketDark, 0.6f, 0.5f, slab.transform);
         handle.transform.localPosition = new Vector3(-0.4f * Mathf.Sign(slide), -0.05f, -0.8f);
         handle.transform.localScale = new Vector3(0.03f, 0.12f, 0.8f);
-        var band = Make(PrimitiveType.Cube, "DoorBand", Vector3.zero, Vector3.one, Yellow, 0f, 0.3f, door);
+        var band = Make(PrimitiveType.Cube, "DoorBand", Vector3.zero, Vector3.one, Yellow, 0f, 0.3f, slab.transform);
         band.transform.localPosition = new Vector3(0f, -0.38f, -0.55f);
         band.transform.localScale = new Vector3(1f, 0.04f, 0.2f);
+
+        BuildNumberPanel(dw, dh);
+    }
+
+    // ---------- the big number on the door ----------
+    // A square sign on the door with just the motor number, in its fault colour.
+    const float PanelPixels = 400f;
+    Text panelNumber;
+    Image panelBack;
+    Image[] panelEdges;
+
+    void BuildNumberPanel(float dw, float dh)
+    {
+        float size = Mathf.Min(dw * 0.75f, dh * 0.45f);   // metres
+
+        var go = new GameObject("NumberPanel", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+        go.transform.SetParent(door, false);
+        go.transform.localPosition = new Vector3(0f, dh * 0.18f, -0.04f);   // upper part of the door, just in front of it
+        go.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+        go.GetComponent<CanvasScaler>().dynamicPixelsPerUnit = 2f;
+        var rt = (RectTransform)go.transform;
+        rt.sizeDelta = new Vector2(PanelPixels, PanelPixels);
+        rt.localScale = Vector3.one * (size / PanelPixels);
+
+        panelBack = UiImage(go.transform, "Back", new Color(0.05f, 0.06f, 0.08f, 0.92f));
+        Stretch(panelBack.rectTransform, 0f);
+
+        panelEdges = new Image[4];
+        const float e = 14f;
+        for (int i = 0; i < 4; i++) panelEdges[i] = UiImage(go.transform, "Edge" + i, Color.white);
+        Edge(panelEdges[0], new Vector2(0, 1), new Vector2(1, 1), new Vector2(0f, e));   // top
+        Edge(panelEdges[1], new Vector2(0, 0), new Vector2(1, 0), new Vector2(0f, e));   // bottom
+        Edge(panelEdges[2], new Vector2(0, 0), new Vector2(0, 1), new Vector2(e, 0f));   // left
+        Edge(panelEdges[3], new Vector2(1, 0), new Vector2(1, 1), new Vector2(e, 0f));   // right
+
+        var tgo = new GameObject("Number", typeof(RectTransform), typeof(Text));
+        tgo.transform.SetParent(go.transform, false);
+        Stretch((RectTransform)tgo.transform, 20f);
+        panelNumber = tgo.GetComponent<Text>();
+        panelNumber.font = PanelFont();
+        panelNumber.alignment = TextAnchor.MiddleCenter;
+        panelNumber.fontStyle = FontStyle.Bold;
+        panelNumber.resizeTextForBestFit = true;
+        panelNumber.resizeTextMinSize = 10;
+        panelNumber.resizeTextMaxSize = 300;
+        panelNumber.raycastTarget = false;
+
+        var state = unit != null ? unit.State : null;
+        panelNumber.text = state != null ? state.motorId.ToString() : "?";
+    }
+
+    void UpdateNumberPanel()
+    {
+        if (panelNumber == null) return;
+        var state = unit != null ? unit.State : null;
+        if (state == null) return;
+
+        string id = state.motorId.ToString();
+        if (panelNumber.text != id) panelNumber.text = id;
+
+        Color c = MotorInspector.ColorFor(state);
+        panelNumber.color = c;
+        foreach (var e in panelEdges) e.color = c;
+        // a little lighter while the viewer stands facing this door
+        panelBack.color = highlighted ? new Color(0.18f, 0.20f, 0.24f, 0.95f) : new Color(0.05f, 0.06f, 0.08f, 0.92f);
+    }
+
+    [HideInInspector] public bool highlighted;   // set by PlantViewer while the viewer faces this door
+
+    // Where the viewer should look at this door from: the middle of the door, in the world.
+    public Vector3 DoorWorldPosition => door != null ? door.parent.TransformPoint(doorClosed) : transform.position;
+
+    static Image UiImage(Transform parent, string name, Color c)
+    {
+        var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+        go.transform.SetParent(parent, false);
+        var img = go.GetComponent<Image>();
+        img.color = c;
+        img.raycastTarget = false;
+        return img;
+    }
+
+    static void Stretch(RectTransform rt, float inset)
+    {
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.offsetMin = new Vector2(inset, inset);
+        rt.offsetMax = new Vector2(-inset, -inset);
+    }
+
+    static void Edge(Image img, Vector2 min, Vector2 max, Vector2 size)
+    {
+        var rt = img.rectTransform;
+        rt.anchorMin = min;
+        rt.anchorMax = max;
+        rt.pivot = new Vector2(Mathf.Clamp01((min.x + max.x) * 0.5f), Mathf.Clamp01((min.y + max.y) * 0.5f));
+        rt.anchoredPosition = Vector2.zero;
+        rt.sizeDelta = size;
+    }
+
+    static Font PanelFont()
+    {
+        Font f = null;
+        try { f = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); } catch { }
+        if (f == null) { try { f = Resources.GetBuiltinResource<Font>("Arial.ttf"); } catch { } }
+        if (f == null) f = Font.CreateDynamicFontFromOSFont("Arial", 64);
+        return f;
     }
 
     // ---------- pipes ----------

@@ -15,6 +15,9 @@ public class MotorSelection : MonoBehaviour
     [Tooltip("The selected motor. Type another number here in Play mode to switch (handy for testing)")]
     public int selectedId;
 
+    [Tooltip("On: the selected motor's Hide drives the camera (orbit mode). PlantViewer turns this off while walking.")]
+    public bool cameraFollowsSelection = true;
+
     // The selected motor's state (null before anything is selected)
     public MotorState Selected { get; private set; }
 
@@ -34,6 +37,7 @@ public class MotorSelection : MonoBehaviour
     void Update()
     {
         // Runs after every Start, so this also wins over whatever the other scripts picked at Start.
+        // Numbers with no motor (like the 0 you get while typing) are ignored.
         if (selectedId != appliedId && MotorState.Find(selectedId) != null) Select(selectedId);
     }
 
@@ -43,16 +47,15 @@ public class MotorSelection : MonoBehaviour
         if (state == null)
         {
             Debug.LogWarning("MotorSelection: there is no motor with id " + id);
-            //selectedId = appliedId;   // go back to the last good one
             return;
         }
 
         var unit = state.GetComponentInParent<MotorUnit>();
         var chosen = unit != null ? unit.GetComponentInChildren<FaultVisualizer>(true) : null;
 
-        // Camera and hide menu: on for the chosen motor, off for every other one.
+        // Camera and hide menu: on for the chosen motor (only in orbit mode), off for every other one.
         foreach (var v in FindObjectsByType<FaultVisualizer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-            v.controlsCamera = (v == chosen);
+            v.controlsCamera = cameraFollowsSelection && v == chosen;
 
         // Info panel and corner readout follow the chosen motor.
         var callout = FindFirstObjectByType<FaultCallout>();

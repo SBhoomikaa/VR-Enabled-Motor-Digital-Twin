@@ -5,7 +5,7 @@ using UnityEngine;
 // Each row shows the motor id, its fault and the model's confidence, and a colour strip
 // in the same colour the fault has on the motor (from fault_map.json), or grey with no data.
 // With more motors than fit, the list scrolls.
-// Clicking a row selects that motor (camera, info panel, readout and sound move to it).
+// Clicking a row goes into that motor's unit (camera, info panel, readout and sound move to it).
 // Put this on Motor_state, next to Motor Selection.
 public class MotorInspector : MonoBehaviour
 {
@@ -32,7 +32,7 @@ public class MotorInspector : MonoBehaviour
     };
 
     // Each motor's Hide script, which knows the colour its current fault is painted in.
-    readonly Dictionary<MotorState, FaultVisualizer> hides = new Dictionary<MotorState, FaultVisualizer>();
+    static readonly Dictionary<MotorState, FaultVisualizer> hides = new Dictionary<MotorState, FaultVisualizer>();
 
     MotorModelRunner runner;
     GUIStyle rowStyle, headStyle, boxStyle;
@@ -102,11 +102,14 @@ public class MotorInspector : MonoBehaviour
         {
             var row = new Rect(0f, y, inner.width, rowH - 3f);
             if (s.motorId == selected) Fill(row, new Color(1f, 1f, 1f, 0.15f));
-            Fill(new Rect(row.x, row.y, size * 0.4f, row.height), RowColor(s));
+            Fill(new Rect(row.x, row.y, size * 0.4f, row.height), ColorFor(s));
 
             var textRect = new Rect(row.x + size * 0.8f, row.y, row.width - size * 0.8f, row.height);
-            if (GUI.Button(textRect, RowText(s), rowStyle) && MotorSelection.Instance != null)
-                MotorSelection.Instance.Select(s.motorId);
+            if (GUI.Button(textRect, RowText(s), rowStyle))
+            {
+                if (PlantViewer.Instance != null) PlantViewer.Instance.Enter(s.motorId);   // go into that unit
+                else if (MotorSelection.Instance != null) MotorSelection.Instance.Select(s.motorId);
+            }
 
             y += rowH;
         }
@@ -115,7 +118,8 @@ public class MotorInspector : MonoBehaviour
     }
 
     // The same colour the motor's faulty parts are painted in, or grey when there is no data.
-    Color RowColor(MotorState s)
+    // The door panels use this too, so the list and the doors always agree.
+    public static Color ColorFor(MotorState s)
     {
         if (!s.IsLive || !s.HasFault) return Grey;
         if (!hides.TryGetValue(s, out var hide) || hide == null)
