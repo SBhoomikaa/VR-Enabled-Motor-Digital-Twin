@@ -36,6 +36,10 @@ public class PlantViewer : MonoBehaviour
     [Tooltip("How far back from a door the camera stands when facing it (0 = middle of the corridor)")]
     public float standBack = 0f;
 
+    [Header("Drawing")]
+    [Tooltip("Only draw the inside of the unit you are in. Outside, only the front walls, doors and numbers are drawn. Untick to draw everything (to compare frame rates).")]
+    public bool drawOnlyInside = true;
+
     public bool InOrbit { get; private set; }
 
     // GUI area of the back button, so Hide ignores clicks on it
@@ -49,6 +53,9 @@ public class PlantViewer : MonoBehaviour
     float targetYaw;
     float yaw;         // current turn, in degrees, in the corridor's own frame
     GUIStyle hintStyle, buttonStyle;
+    int enteredId = -1;          // the unit we are inside (orbit mode), -1 in the corridor
+    bool drawingReady;
+    bool lastDrawOnlyInside;
 
     void Awake()
     {
@@ -76,6 +83,14 @@ public class PlantViewer : MonoBehaviour
 
     void Update()
     {
+        // the rooms build themselves in their own Start, so wait for the first frame before sorting what to draw
+        if (!drawingReady || lastDrawOnlyInside != drawOnlyInside)
+        {
+            drawingReady = true;
+            lastDrawOnlyInside = drawOnlyInside;
+            ApplyDrawing();
+        }
+
         var kb = Keyboard.current;
         var mouse = Mouse.current;
 
@@ -160,12 +175,16 @@ public class PlantViewer : MonoBehaviour
         }
 
         SetOrbit(true);
+        enteredId = motorId;
+        ApplyDrawing();
         if (MotorSelection.Instance != null) MotorSelection.Instance.Select(motorId);
     }
 
     public void Exit()
     {
         SetOrbit(false);
+        enteredId = -1;
+        ApplyDrawing();
         if (MotorSelection.Instance != null) MotorSelection.Instance.Select(MotorSelection.Instance.selectedId);
         // keep the camera where it is and glide from there back to the door
         yaw = CorridorYawOf(cam.transform.rotation);
@@ -178,6 +197,17 @@ public class PlantViewer : MonoBehaviour
         if (MotorSelection.Instance != null) MotorSelection.Instance.cameraFollowsSelection = on;
         var callout = FindFirstObjectByType<FaultCallout>();
         if (callout != null) callout.showCallout = on;   // the floating info panel only makes sense inside
+    }
+
+    // Inside a unit: draw that unit's inside only. In the corridor: draw no insides (the doors are shut anyway).
+    void ApplyDrawing()
+    {
+        if (corridor == null) return;
+        foreach (var u in corridor.Units)
+        {
+            bool inside = u.State != null && u.State.motorId == enteredId;
+            u.SetInsideDrawn(!drawOnlyInside || inside);
+        }
     }
 
     // ---------- walking ----------

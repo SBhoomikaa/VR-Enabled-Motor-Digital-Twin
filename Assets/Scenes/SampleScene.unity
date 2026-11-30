@@ -383,75 +383,6 @@ MonoBehaviour:
   m_ShadowLayerMask: 1
   m_RenderingLayers: 1
   m_ShadowRenderingLayers: 1
---- !u!4 &581376501 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 8459752347505738740, guid: 7ff16a8c2f68b6e489d4562db2923754, type: 3}
-  m_PrefabInstance: {fileID: 5362877552420150096}
-  m_PrefabAsset: {fileID: 0}
---- !u!1 &690530342
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 690530343}
-  - component: {fileID: 690530344}
-  m_Layer: 0
-  m_Name: FactoryEnv
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &690530343
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 690530342}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0.042789996, y: -0.029, z: 0.95427}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &690530344
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 690530342}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 09c9e81ceac471a48be1fa9a293d0070, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::FactoryEnvironment
-  motor: {fileID: 543450652424888444}
-  skybox: {fileID: 2100000, guid: c9ba267e90ad6f44ab27930d463c5720, type: 2}
-  floorGap: 0.15
-  motorYaw: 0
-  topPipeEnd: {fileID: 1014782464}
-  inletPipeEnd: {fileID: 1371532996}
-  motorTerminal: {fileID: 581376501}
-  topPipeRadius: 0.14
-  inletPipeRadius: 0.12
-  sideWallOnRight: 1
-  wallHeight: 20
-  sideGap: 3.5
-  farGap: 3.5
-  backGap: 6
-  frontGap: 4
-  blockSize: 0.8
-  wallPipes: 1
-  controlBox: 1
-  floorStripes: 1
-  stripeMargin: 1.2
 --- !u!1001 &749235065
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -461,6 +392,10 @@ PrefabInstance:
     m_TransformParent: {fileID: 0}
     m_Modifications:
     - target: {fileID: 603441969937520546, guid: 7ff16a8c2f68b6e489d4562db2923754, type: 3}
+      propertyPath: cam
+      value: 
+      objectReference: {fileID: 330585545}
+    - target: {fileID: 603441969937520546, guid: 7ff16a8c2f68b6e489d4562db2923754, type: 3}
       propertyPath: controlsCamera
       value: 0
       objectReference: {fileID: 0}
@@ -468,13 +403,17 @@ PrefabInstance:
       propertyPath: m_Name
       value: MotorUnit (1)
       objectReference: {fileID: 0}
+    - target: {fileID: 2554900158097465450, guid: 7ff16a8c2f68b6e489d4562db2923754, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 2680981548912955730, guid: 7ff16a8c2f68b6e489d4562db2923754, type: 3}
       propertyPath: motorId
       value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 7717029192229884609, guid: 7ff16a8c2f68b6e489d4562db2923754, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 10
+      value: 20
       objectReference: {fileID: 0}
     - target: {fileID: 7717029192229884609, guid: 7ff16a8c2f68b6e489d4562db2923754, type: 3}
       propertyPath: m_LocalPosition.y
@@ -517,6 +456,55 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 7ff16a8c2f68b6e489d4562db2923754, type: 3}
+--- !u!1 &773833881
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 773833882}
+  - component: {fileID: 773833883}
+  m_Layer: 0
+  m_Name: Corridor
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &773833882
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 773833881}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &773833883
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 773833881}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 35fb8abbab1574b40810b130384d5c9d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CorridorBuilder
+  unitPrefab: {fileID: 2554900158097465450, guid: 7ff16a8c2f68b6e489d4562db2923754, type: 3}
+  motorCount: 4
+  bothSides: 1
+  corridorWidth: 5
+  buildCorridorFloor: 1
 --- !u!1 &832575517
 GameObject:
   m_ObjectHideFlags: 0
@@ -566,16 +554,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!4 &1014782464 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 6462072586214683625, guid: 7ff16a8c2f68b6e489d4562db2923754, type: 3}
-  m_PrefabInstance: {fileID: 5362877552420150096}
-  m_PrefabAsset: {fileID: 0}
---- !u!4 &1371532996 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 8840813746428942087, guid: 7ff16a8c2f68b6e489d4562db2923754, type: 3}
-  m_PrefabInstance: {fileID: 5362877552420150096}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &2040599904
 GameObject:
   m_ObjectHideFlags: 0
@@ -591,6 +569,9 @@ GameObject:
   - component: {fileID: 2040599910}
   - component: {fileID: 2040599911}
   - component: {fileID: 2040599912}
+  - component: {fileID: 2040599913}
+  - component: {fileID: 2040599914}
+  - component: {fileID: 2040599915}
   m_Layer: 0
   m_Name: Motor_state
   m_TagString: Untagged
@@ -627,8 +608,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MotorFeedClient
   url: ws://127.0.0.1:8765
   retrySeconds: 2
-  state: {fileID: 0}
-  shaker: {fileID: 0}
+  soundMotorId: 1
+  modelMotorId: 1
   soundPlayer: {fileID: 0}
   modelRunner: {fileID: 0}
 --- !u!114 &2040599908
@@ -804,11 +785,55 @@ MonoBehaviour:
   windowsInARow: 2
   lastRunMilliseconds: 0
   windowsRun: 0
---- !u!4 &543450652424888444 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 7494552205332322285, guid: 7ff16a8c2f68b6e489d4562db2923754, type: 3}
-  m_PrefabInstance: {fileID: 5362877552420150096}
+--- !u!114 &2040599913
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2040599904}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 782ca8e6b5c62b14d84ba95c482f3482, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MotorSelection
+  startMotorId: 1
+  selectedId: 2
+  cameraFollowsSelection: 1
+--- !u!114 &2040599914
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2040599904}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 26e709bf6c8c8c548b41e1301ada63da, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MotorInspector
+  show: 1
+  widthFraction: 0.24
+  visibleRows: 3
+--- !u!114 &2040599915
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2040599904}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 09db4b5fc6d5b0545a18fb5c1252fd21, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlantViewer
+  corridor: {fileID: 773833883}
+  cam: {fileID: 330585545}
+  eyeHeight: 2
+  moveSeconds: 0.45
+  turnSeconds: 0.2
+  standBack: 0
+  drawOnlyInside: 1
 --- !u!1001 &5362877552420150096
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -824,6 +849,10 @@ PrefabInstance:
     - target: {fileID: 2554900158097465450, guid: 7ff16a8c2f68b6e489d4562db2923754, type: 3}
       propertyPath: m_Name
       value: MotorUnit
+      objectReference: {fileID: 0}
+    - target: {fileID: 2554900158097465450, guid: 7ff16a8c2f68b6e489d4562db2923754, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7717029192229884609, guid: 7ff16a8c2f68b6e489d4562db2923754, type: 3}
       propertyPath: m_LocalPosition.x
@@ -878,6 +907,6 @@ SceneRoots:
   - {fileID: 410087041}
   - {fileID: 832575519}
   - {fileID: 2040599905}
-  - {fileID: 690530343}
   - {fileID: 5362877552420150096}
   - {fileID: 749235065}
+  - {fileID: 773833882}
