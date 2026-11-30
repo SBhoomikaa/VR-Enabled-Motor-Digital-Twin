@@ -52,8 +52,8 @@ public class MotorScene : MonoBehaviour
     {
         if (motor == null)
         {
-            var fv = FindFirstObjectByType<FaultVisualizer>();
-            if (fv != null) motor = fv.transform;
+             foreach (var v in FindObjectsByType<FaultVisualizer>(FindObjectsSortMode.None))
+                if (v.controlsCamera) { motor = v.transform; break; }
         }
 
         if (buildFloor && motor != null) BuildFloor();

@@ -134,7 +134,9 @@ public class FaultCallout : MonoBehaviour
 
     void Start()
     {
-        fv = FindFirstObjectByType<FaultVisualizer>();
+        fv = null;
+        foreach (var v in FindObjectsByType<FaultVisualizer>(FindObjectsSortMode.None))
+            if (v.controlsCamera) { fv = v; break; }
 
         var root = new GameObject("FaultPanel");
         panelRoot = root.transform;

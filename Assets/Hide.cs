@@ -47,7 +47,8 @@ public class FaultVisualizer : MonoBehaviour
     [Header("Setup")]
     public TextAsset json;
     public Camera cam;
-
+    [Tooltip("Only one motor should have this on: it gets the camera and the hide menu. The others still colour and hide their parts.")]
+    public bool controlsCamera = true;
     [Header("Fault source")]
     public bool useDropdown = false;
     public Fault fault;
@@ -502,7 +503,7 @@ public class FaultVisualizer : MonoBehaviour
 
     void LateUpdate()
     {
-        if (!hasT || !cam)
+        if (!controlsCamera || !hasT || !cam)
             return;
 
         UpdateTarget();
@@ -521,7 +522,7 @@ public class FaultVisualizer : MonoBehaviour
 
     void OnGUI()
     {
-        if (!hasT)
+        if (!controlsCamera ||!hasT)
             return;
 
         InitStyles();

@@ -63,7 +63,7 @@ public class MotorState : MonoBehaviour
 
     void Awake()
     {
-        Instance = this;
+         if (Instance == null || motorId == 1) Instance = this;
     }
 
     void Touch()
