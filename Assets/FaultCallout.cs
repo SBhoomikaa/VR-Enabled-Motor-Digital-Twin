@@ -145,6 +145,13 @@ public class FaultCallout : MonoBehaviour
         back = BuildFace(panelRoot, "Back", font, 0.5f, true);   // the same panel turned round, for the other side
         root.SetActive(false);
     }
+        // Point the panel at another motor. It measures that motor and places itself again next frame.
+    public void SetMotor(FaultVisualizer target)
+    {
+        fv = target;
+        motorRenderers = null;   // the new motor's parts get measured again
+        lastCode = null;         // makes the panel lay itself out and place itself again
+    }
 
     void OnDestroy()
     {
