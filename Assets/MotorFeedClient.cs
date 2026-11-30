@@ -12,8 +12,12 @@ using UnityEngine;
 //   "readings" -> MotorState of the motor named in the message (fault, speed, loaded, temperature)
 //   "shake"    -> MotorShaker  (accelerometer values)
 //   "audio"    -> MotorSoundPlayer (microphone sound)
-// Network work happens on a background thread; messages wait in a queue and are
-// applied in Update, because Unity only lets the main thread touch scene objects.
+//   window     -> MotorModelRunner (raw sensor window for the model, sent as binary with the motor id;
+//                 the older base64 text form is still understood)
+// Network work AND the heavy unpacking (reading the JSON, decoding the base64 windows and sound)
+// happen on a background thread. The main thread only gets ready-made messages from a queue,
+// so big model windows can no longer hold up drawing or the sound.
+// (Unity only lets the main thread touch scene objects, so the last step stays there.)
 // If the server is not running or drops, it keeps retrying.
 public class MotorFeedClient : MonoBehaviour
 {
@@ -22,15 +26,25 @@ public class MotorFeedClient : MonoBehaviour
     [Tooltip("Seconds to wait before trying to connect again")]
     public float retrySeconds = 2f;
 
-    [Header("For now: whose sound to play and whose windows go to the model")]
+    [Header("Whose sound to play (MotorSelection sets this to the selected motor)")]
     public int soundMotorId = 1;
-    public int modelMotorId = 1;
 
     [Header("Targets (found automatically if empty)")]
     public MotorSoundPlayer soundPlayer;
     public MotorModelRunner modelRunner;
 
-    readonly ConcurrentQueue<string> inbox = new ConcurrentQueue<string>();
+    // One message, already unpacked on the background thread.
+    class Msg
+    {
+        public int id;
+        public string type;
+        public JObject j;          // readings and shake (small)
+        public float[] window;     // model window, already decoded
+        public float[] audio;      // sound, already decoded (only for the motor being listened to)
+        public int audioRate;
+    }
+
+    readonly ConcurrentQueue<Msg> inbox = new ConcurrentQueue<Msg>();
     CancellationTokenSource cts;
     volatile bool connected;
     volatile string lastError;
@@ -95,7 +109,10 @@ public class MotorFeedClient : MonoBehaviour
                 ms.Write(buffer, 0, r.Count);
             } while (!r.EndOfMessage);
 
-            inbox.Enqueue(Encoding.UTF8.GetString(ms.ToArray()));
+            var msg = r.MessageType == WebSocketMessageType.Binary
+                ? UnpackWindow(ms.GetBuffer(), (int)ms.Length)                     // model window, raw bytes
+                : Unpack(Encoding.UTF8.GetString(ms.GetBuffer(), 0, (int)ms.Length));   // everything else, text
+            if (msg != null) inbox.Enqueue(msg);
         }
     }
 
@@ -109,8 +126,8 @@ public class MotorFeedClient : MonoBehaviour
                            + (string.IsNullOrEmpty(lastError) ? "" : " (" + lastError + ")"));
         }
 
-        while (inbox.TryDequeue(out var text))
-            Apply(text);
+        while (inbox.TryDequeue(out var msg))
+            Apply(msg);
     }
 
     static bool IsNumber(JToken t)
@@ -118,26 +135,88 @@ public class MotorFeedClient : MonoBehaviour
         return t != null && (t.Type == JTokenType.Float || t.Type == JTokenType.Integer);
     }
 
-    void Apply(string text)
+    // Runs on the BACKGROUND thread: reads the JSON and decodes the big parts.
+    // It must not touch any scene object.
+    Msg Unpack(string text)
     {
         JObject j;
         try { j = JObject.Parse(text); }
-        catch (Exception) { Debug.LogWarning("MotorFeedClient: could not read a message"); return; }
+        catch (Exception) { Debug.LogWarning("MotorFeedClient: could not read a message"); return null; }
 
-        // Which motor this message is for. A message without an id belongs to motor 1,
-        // so the old one-motor server still works.
-        int id = IsNumber(j["motor"]) ? (int)j["motor"] : 1;
-        var st = MotorState.Find(id);
+        try
+        {
+            var m = new Msg
+            {
+                // A message without an id belongs to motor 1, so the old one-motor server still works.
+                id = IsNumber(j["motor"]) ? (int)j["motor"] : 1,
+                type = (string)j["type"]
+            };
+
+            if (m.type == "window")
+            {
+                m.window = DecodeWindow((string)j["data"]);
+                if (m.window == null) return null;
+            }
+            else if (m.type == "audio")
+            {
+                // only decode the sound we are going to play
+                if (m.id == soundMotorId) m.audio = DecodeAudio(j, out m.audioRate);
+            }
+            else
+            {
+                m.j = j;   // readings and shake are small; the main thread reads them
+            }
+            return m;
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("MotorFeedClient: bad message (" + e.Message + ")");
+            return null;
+        }
+    }
+
+    // A model window sent as raw bytes (background thread):
+    //   "WIN1", motor id (4-byte int, little-endian), then 4 x 21000 float32, channel by channel.
+    Msg UnpackWindow(byte[] bytes, int length)
+    {
+        const int header = 8;
+        int expected = MotorModelRunner.Channels * MotorModelRunner.Samples;
+        if (length < header || bytes[0] != 'W' || bytes[1] != 'I' || bytes[2] != 'N' || bytes[3] != '1')
+        {
+            Debug.LogWarning("MotorFeedClient: unknown binary message");
+            return null;
+        }
+        int count = (length - header) / 4;
+        if (count != expected)
+        {
+            Debug.LogWarning("MotorFeedClient: window has " + count + " values, expected " + expected);
+            return null;
+        }
+        var window = new float[count];
+        Buffer.BlockCopy(bytes, header, window, 0, count * 4);
+        return new Msg { id = BitConverter.ToInt32(bytes, 4), type = "window", window = window };
+    }
+
+    // Runs on the MAIN thread: hands each message to the right motor.
+    void Apply(Msg m)
+    {
+        var st = MotorState.Find(m.id);
         if (st == null) return;          // no motor with that id in the scene
         st.MarkAlive();                  // any message counts as live
 
         try
         {
-            string type = (string)j["type"];
-            if (type == "shake") ApplyShake(j, st);
-            else if (type == "audio") ApplyAudio(j, id);
-            else if (type == "window") ApplyWindow(j, id);
-            else ApplyReadings(j, st);
+            if (m.type == "shake") ApplyShake(m.j, st);
+            else if (m.type == "audio")
+            {
+                if (soundPlayer != null && m.audio != null && m.id == soundMotorId)
+                    soundPlayer.Push(m.audioRate, m.audio);
+            }
+            else if (m.type == "window")
+            {
+                if (modelRunner != null) modelRunner.Push(m.id, m.window);
+            }
+            else ApplyReadings(m.j, st);
         }
         catch (Exception e)
         {
@@ -178,14 +257,13 @@ public class MotorFeedClient : MonoBehaviour
         shaker.Push(rate, x, y, z);
     }
 
-    void ApplyAudio(JObject j, int id)
+    // 16-bit little-endian sound, turned into numbers between -1 and 1 (background thread)
+    static float[] DecodeAudio(JObject j, out int rate)
     {
-        if (soundPlayer == null || id != soundMotorId) return;
+        rate = IsNumber(j["rate"]) ? (int)j["rate"] : 16000;
         string b64 = (string)j["pcm16"];
-        if (string.IsNullOrEmpty(b64)) return;
-        int rate = IsNumber(j["rate"]) ? (int)j["rate"] : 16000;
+        if (string.IsNullOrEmpty(b64)) return null;
 
-        // 16-bit little-endian sound, turned into numbers between -1 and 1
         byte[] bytes = Convert.FromBase64String(b64);
         int n = bytes.Length / 2;
         var samples = new float[n];
@@ -194,26 +272,24 @@ public class MotorFeedClient : MonoBehaviour
             short v = (short)(bytes[2 * i] | (bytes[2 * i + 1] << 8));
             samples[i] = v / 32768f;
         }
-        soundPlayer.Push(rate, samples);
+        return samples;
     }
-    // One window of raw sensor values for the model:
-    // {"type":"window","data":"<base64 of 4 x 21000 float32, little-endian, channel by channel>"}
-    void ApplyWindow(JObject j, int id)
-    {
-        if (modelRunner == null || id != modelMotorId) return;
-        string b64 = (string)j["data"];
-        if (string.IsNullOrEmpty(b64)) return;
 
+    // One window of raw sensor values for the model (background thread):
+    // {"type":"window","motor":3,"data":"<base64 of 4 x 21000 float32, little-endian, channel by channel>"}
+    static float[] DecodeWindow(string b64)
+    {
+        if (string.IsNullOrEmpty(b64)) return null;
         byte[] bytes = Convert.FromBase64String(b64);
         int count = bytes.Length / 4;
         if (count != MotorModelRunner.Channels * MotorModelRunner.Samples)
         {
             Debug.LogWarning("MotorFeedClient: window has " + count + " values, expected "
                              + MotorModelRunner.Channels * MotorModelRunner.Samples);
-            return;
+            return null;
         }
         var window = new float[count];
         Buffer.BlockCopy(bytes, 0, window, 0, bytes.Length);
-        modelRunner.Push(window);
+        return window;
     }
 }

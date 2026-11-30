@@ -9,11 +9,13 @@ The threads do not talk to Unity themselves. They hand finished messages to one
 sender, which owns the single WebSocket connection and sends them in order.
 That sender is the one part that stays serial however many motors there are.
 
-For now only some motors send model windows (--window-motors, default "1"),
-because the Unity model still runs one window at a time.
+Every motor sends model windows by default (--window-motors all). Windows go as raw bytes
+in their own lane; readings, shake and sound always go first, so the sound never waits behind them.
+Use e.g. --window-motors 1 to send windows from motor 1 only.
 
 Run:  python server_multi.py --motors 2
 """
+''''''
 import argparse
 import asyncio
 import base64
@@ -21,7 +23,9 @@ import json
 import math
 import random
 import re
+import struct
 import threading
+from collections import deque
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -51,7 +55,9 @@ FILE_SPEEDS = {1: (15, 15), 2: (30, 30), 3: (45, 45), 4: (60, 60),
                5: (15, 45), 6: (30, 60), 7: (45, 15), 8: (60, 30)}
 FILE_PATTERN = re.compile(r"^([A-Z])_([A-Z])_(\d)_(\d)$")   # e.g. S_W_6_0
 
-QUEUE_LIMIT = 400       # most messages allowed to wait for sending; the oldest are dropped past this
+QUEUE_LIMIT = 400       # most small messages allowed to wait for sending; the oldest are dropped past this
+WINDOW_QUEUE_LIMIT = 64 # most model windows allowed to wait; the oldest are dropped past this
+WINDOW_MAGIC = b"WIN1"  # first 4 bytes of a binary window message
 
 
 # ---------- one dataset file, ready to play ----------
@@ -129,32 +135,46 @@ def scan_files(folder):
 # ---------- the single sender (the one connection to Unity) ----------
 
 class Sender:
-    """Motor threads call post() from anywhere. The asyncio loop sends the messages in order."""
+    """Motor threads call post() from anywhere. The asyncio loop sends the messages.
+
+    Two lanes:
+      small  - readings, shake and sound (text). Always sent first, so sound never waits.
+      bulk   - model windows (binary). Sent when the small lane is empty.
+    A big window can no longer hold up the sound behind it.
+    """
 
     def __init__(self, loop):
         self.loop = loop
-        self.queue = asyncio.Queue()
+        self.small = deque()
+        self.bulk = deque()
+        self.wake = asyncio.Event()
         self.clients = set()
         self.someone_connected = threading.Event()   # motor threads wait on this before playing
         self.dropped = 0
 
-    def post(self, text):
-        """Safe to call from any thread."""
-        self.loop.call_soon_threadsafe(self._put, text)
+    def post(self, msg):
+        """Safe to call from any thread. msg is a str (small lane) or bytes (a window, bulk lane)."""
+        self.loop.call_soon_threadsafe(self._put, msg)
 
-    def _put(self, text):
+    def _put(self, msg):
         if not self.clients:
             return                                    # nobody listening: nothing to keep
-        if self.queue.qsize() >= QUEUE_LIMIT:        # falling behind: drop the oldest message
-            self.queue.get_nowait()
+        lane, limit = (self.bulk, WINDOW_QUEUE_LIMIT) if isinstance(msg, bytes) else (self.small, QUEUE_LIMIT)
+        if len(lane) >= limit:                        # falling behind: drop the oldest message
+            lane.popleft()
             self.dropped += 1
-        self.queue.put_nowait(text)
+        lane.append(msg)
+        self.wake.set()
 
     async def run(self):
         while True:
-            text = await self.queue.get()
+            if not self.small and not self.bulk:
+                self.wake.clear()
+                await self.wake.wait()
+                continue
+            msg = self.small.popleft() if self.small else self.bulk.popleft()
             if self.clients:
-                await asyncio.gather(*(c.send(text) for c in list(self.clients)),
+                await asyncio.gather(*(c.send(msg) for c in list(self.clients)),
                                      return_exceptions=True)
 
 
@@ -284,9 +304,14 @@ class MotorPlayer(threading.Thread):
         self.sender.post(json.dumps(audio))
 
     def window_message(self, window):
-        """window: shape (4, 21000) = Accel 1, Accel 2, Accel 3, Microphone, raw values."""
-        data = base64.b64encode(np.ascontiguousarray(window, dtype="<f4").tobytes()).decode("ascii")
-        return json.dumps({"type": "window", "motor": self.id, "data": data})
+        """window: shape (4, 21000) = Accel 1, Accel 2, Accel 3, Microphone, raw values.
+
+        Sent as raw bytes, not text: "WIN1", the motor id (4-byte int), then 4 x 21000 float32,
+        little-endian, channel by channel. No base64 and no JSON: about 25% smaller,
+        and nothing to decode on either side.
+        """
+        return (WINDOW_MAGIC + struct.pack("<i", self.id)
+                + np.ascontiguousarray(window, dtype="<f4").tobytes())
 
 
 # ---------- server ----------
@@ -300,7 +325,10 @@ async def main(args):
     print(f"Found {len(healthy)} healthy files and {len(faulty)} fault files")
 
     sender = Sender(asyncio.get_running_loop())
-    window_ids = {int(x) for x in args.window_motors.split(",") if x.strip()}
+    if args.window_motors.strip().lower() == "all":
+        window_ids = set(range(1, args.motors + 1))
+    else:
+        window_ids = {int(x) for x in args.window_motors.split(",") if x.strip()}
     loader = ThreadPoolExecutor(max_workers=args.loaders, thread_name_prefix="loader")
     players = [MotorPlayer(i, healthy, faulty, sender, loader, args, i in window_ids)
                for i in range(1, args.motors + 1)]
@@ -344,8 +372,8 @@ async def main(args):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--motors", type=int, default=2, help="how many motors (one thread each)")
-    ap.add_argument("--window-motors", default="1",
-                    help="which motors send model windows, e.g. 1 or 1,2,3 (for now: just 1)")
+    ap.add_argument("--window-motors", default="all",
+                    help="which motors send model windows: all, or a list such as 1 or 1,2,3")
     ap.add_argument("--loaders", type=int, default=2,
                     help="how many files may load at the same time (keeps memory down)")
     ap.add_argument("--host", default="127.0.0.1")

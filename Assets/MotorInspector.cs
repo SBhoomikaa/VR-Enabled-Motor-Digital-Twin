@@ -86,7 +86,10 @@ public class MotorInspector : MonoBehaviour
         // Top line: how many are healthy or faulty, and how long the model took last time.
         string head = "<b>" + healthy + " healthy, " + faulty + " faulty</b>";
         if (runner != null && runner.windowsRun > 0)
-            head += "    model " + runner.lastRunMilliseconds.ToString("0") + " ms";
+        {
+            head += "    round " + runner.lastRunMilliseconds.ToString("0") + " ms";
+            if (runner.missedDeadlines > 0) head += "  <color=#ff8a80>" + runner.missedDeadlines + " late</color>";
+        }
         GUI.Label(new Rect(area.x + 8f, area.y + 2f, w - 16f, headH), head, headStyle);
 
         // The rows sit inside a scroll area. It only gets a scroll bar when there are more rows than fit.
