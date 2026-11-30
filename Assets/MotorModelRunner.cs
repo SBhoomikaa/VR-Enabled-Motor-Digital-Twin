@@ -57,8 +57,11 @@ public class MotorModelRunner : MonoBehaviour
         var data = pending;
         pending = null;
 
-        var state = MotorState.Instance;
-        if (worker == null || state == null || !state.modelControlsFault) return;
+        // Only run if at least one motor lets the model choose its fault.
+        bool anyone = false;
+        foreach (var s in MotorState.All) if (s.modelControlsFault) { anyone = true; break; }
+        if (worker == null || !anyone) return;
+
         if (data.Length != Channels * Samples)
         {
             Debug.LogWarning("MotorModelRunner: window has " + data.Length + " values, expected " + Channels * Samples);
@@ -87,11 +90,11 @@ public class MotorModelRunner : MonoBehaviour
         string code = Labels[best];
         float sure = probs[best];
 
-        if (state.HasFault && state.fault == code)
+        if (code == lastCode)
         {
             candidate = null;
             candidateCount = 0;
-            state.SetPrediction(code, sure);
+            WriteToAll(code, sure);
         }
         else
         {
@@ -102,8 +105,19 @@ public class MotorModelRunner : MonoBehaviour
             {
                 candidate = null;
                 candidateCount = 0;
-                state.SetPrediction(code, sure);
+                lastCode = code;
+                WriteToAll(code, sure);
             }
         }
+    }
+
+    string lastCode;   // the fault the model last settled on
+
+    // For now every motor gets the same answer (the model runs one window at a time, from one motor).
+    // With the batch model, each motor will get its own answer instead.
+    void WriteToAll(string code, float sure)
+    {
+        foreach (var s in MotorState.All)
+            if (s.modelControlsFault) s.SetPrediction(code, sure);
     }
 }

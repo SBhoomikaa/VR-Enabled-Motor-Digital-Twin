@@ -6,7 +6,7 @@ using System.Collections.Generic;
 // when messages stop arriving.
 public class MotorState : MonoBehaviour
 {
-    public static MotorState Instance { get; private set; }
+    //public static MotorState Instance { get; private set; }
     
     [Header("Which motor this is")]
     public int motorId = 1;
@@ -61,10 +61,6 @@ public class MotorState : MonoBehaviour
     public bool IsLive => Time.unscaledTime - lastUpdate <= staleAfterSeconds;
     public float SecondsSinceUpdate => Time.unscaledTime - lastUpdate;
 
-    void Awake()
-    {
-         if (Instance == null || motorId == 1) Instance = this;
-    }
 
     void Touch()
     {

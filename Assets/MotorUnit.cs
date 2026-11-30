@@ -15,13 +15,13 @@ public class MotorUnit : MonoBehaviour
             return state;
         }
     }
-
+    
     // The state for whichever unit this script sits inside.
     // Scripts that are not inside a unit yet still get the old shared one.
     public static MotorState StateFor(Component c)
     {
         var unit = c.GetComponentInParent<MotorUnit>(true);
         if (unit != null && unit.State != null) return unit.State;
-        return MotorState.Instance;
+        return null;
     }
 }

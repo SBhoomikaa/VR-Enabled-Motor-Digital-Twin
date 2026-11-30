@@ -9,7 +9,7 @@ using Newtonsoft.Json.Linq;
 using UnityEngine;
 
 // Connects to the Python feed server and passes each message on.
-//   "readings" -> MotorState   (fault, speed, loaded, temperature)
+//   "readings" -> MotorState of the motor named in the message (fault, speed, loaded, temperature)
 //   "shake"    -> MotorShaker  (accelerometer values)
 //   "audio"    -> MotorSoundPlayer (microphone sound)
 // Network work happens on a background thread; messages wait in a queue and are
@@ -22,9 +22,11 @@ public class MotorFeedClient : MonoBehaviour
     [Tooltip("Seconds to wait before trying to connect again")]
     public float retrySeconds = 2f;
 
+    [Header("For now: whose sound to play and whose windows go to the model")]
+    public int soundMotorId = 1;
+    public int modelMotorId = 1;
+
     [Header("Targets (found automatically if empty)")]
-    public MotorState state;
-    public MotorShaker shaker;
     public MotorSoundPlayer soundPlayer;
     public MotorModelRunner modelRunner;
 
@@ -48,7 +50,6 @@ public class MotorFeedClient : MonoBehaviour
 
     void Start()
     {
-        if (shaker == null) shaker = FindFirstObjectByType<MotorShaker>();
         if (soundPlayer == null) soundPlayer = FindFirstObjectByType<MotorSoundPlayer>();
         if (modelRunner == null) modelRunner = FindFirstObjectByType<MotorModelRunner>();
     }
@@ -100,8 +101,6 @@ public class MotorFeedClient : MonoBehaviour
 
     void Update()
     {
-        if (state == null) state = MotorState.Instance;
-
         if (connected != wasConnected)
         {
             wasConnected = connected;
@@ -125,18 +124,20 @@ public class MotorFeedClient : MonoBehaviour
         try { j = JObject.Parse(text); }
         catch (Exception) { Debug.LogWarning("MotorFeedClient: could not read a message"); return; }
 
-        if (state != null) state.MarkAlive();   // any message counts as live
+        // Which motor this message is for. A message without an id belongs to motor 1,
+        // so the old one-motor server still works.
+        int id = IsNumber(j["motor"]) ? (int)j["motor"] : 1;
+        var st = MotorState.Find(id);
+        if (st == null) return;          // no motor with that id in the scene
+        st.MarkAlive();                  // any message counts as live
 
         try
         {
             string type = (string)j["type"];
-            /*if (type == "shake") ApplyShake(j);
-            else if (type == "audio") ApplyAudio(j);
-            else ApplyReadings(j);*/
-            if (type == "shake") ApplyShake(j);
-            else if (type == "audio") ApplyAudio(j);
-            else if (type == "window") ApplyWindow(j);
-            else ApplyReadings(j);
+            if (type == "shake") ApplyShake(j, st);
+            else if (type == "audio") ApplyAudio(j, id);
+            else if (type == "window") ApplyWindow(j, id);
+            else ApplyReadings(j, st);
         }
         catch (Exception e)
         {
@@ -144,7 +145,7 @@ public class MotorFeedClient : MonoBehaviour
         }
     }
 
-    void ApplyReadings(JObject j)
+    void ApplyReadings(JObject j, MotorState state)
     {
         if (state == null) return;
 
@@ -164,8 +165,10 @@ public class MotorFeedClient : MonoBehaviour
             state.SetFault((string)fault);
     }
 
-    void ApplyShake(JObject j)
+    void ApplyShake(JObject j, MotorState state)
     {
+        var unit = state.GetComponentInParent<MotorUnit>();
+        var shaker = unit != null ? unit.GetComponentInChildren<MotorShaker>(true) : null;
         if (shaker == null) return;
         var x = j["x"]?.ToObject<float[]>();
         var y = j["y"]?.ToObject<float[]>();
@@ -175,9 +178,9 @@ public class MotorFeedClient : MonoBehaviour
         shaker.Push(rate, x, y, z);
     }
 
-    void ApplyAudio(JObject j)
+    void ApplyAudio(JObject j, int id)
     {
-        if (soundPlayer == null) return;
+        if (soundPlayer == null || id != soundMotorId) return;
         string b64 = (string)j["pcm16"];
         if (string.IsNullOrEmpty(b64)) return;
         int rate = IsNumber(j["rate"]) ? (int)j["rate"] : 16000;
@@ -193,11 +196,11 @@ public class MotorFeedClient : MonoBehaviour
         }
         soundPlayer.Push(rate, samples);
     }
-        // One window of raw sensor values for the model:
+    // One window of raw sensor values for the model:
     // {"type":"window","data":"<base64 of 4 x 21000 float32, little-endian, channel by channel>"}
-    void ApplyWindow(JObject j)
+    void ApplyWindow(JObject j, int id)
     {
-        if (modelRunner == null) return;
+        if (modelRunner == null || id != modelMotorId) return;
         string b64 = (string)j["data"];
         if (string.IsNullOrEmpty(b64)) return;
 
